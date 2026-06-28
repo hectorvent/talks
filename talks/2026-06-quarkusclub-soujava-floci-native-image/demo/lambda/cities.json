@@ -1,0 +1,13 @@
+[
+  { "name": "New York",   "lat": 40.7128,  "lng": -74.0060 },
+  { "name": "London",     "lat": 51.5074,  "lng": -0.1278 },
+  { "name": "Tokyo",      "lat": 35.6762,  "lng": 139.6503 },
+  { "name": "São Paulo",  "lat": -23.5505, "lng": -46.6333 },
+  { "name": "Sydney",     "lat": -33.8688, "lng": 151.2093 },
+  { "name": "Dubai",      "lat": 25.2048,  "lng": 55.2708 },
+  { "name": "Singapore",  "lat": 1.3521,   "lng": 103.8198 },
+  { "name": "Mumbai",     "lat": 19.0760,  "lng": 72.8777 },
+  { "name": "Lagos",      "lat": 6.5244,   "lng": 3.3792 },
+  { "name": "Pyongyang",  "lat": 39.0392,  "lng": 125.7625 },
+  { "name": "Tehran",     "lat": 35.6892,  "lng": 51.3890 }
+]

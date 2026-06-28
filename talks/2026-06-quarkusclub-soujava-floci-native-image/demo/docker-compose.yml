@@ -1,0 +1,18 @@
+services:
+  floci:
+    image: floci/floci:nightly
+    container_name: floci          # pinned so spawned containers can reach it at http://floci:4566 (fallback)
+    ports:
+      - "4566:4566"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock   # lets Floci spawn real Lambda/ECS containers
+      - ./data:/app/data                            # state (gitignored; ships clean)
+    environment:
+      FLOCI_STORAGE_MODE: hybrid
+      FLOCI_SERVICES_DOCKER_NETWORK: floci_default   # spawned containers join this network
+    networks:
+      floci_default:
+
+networks:
+  floci_default:
+    name: floci_default

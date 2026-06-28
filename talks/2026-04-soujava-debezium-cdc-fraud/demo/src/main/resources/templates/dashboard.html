@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Don't Ask, Don't Poll: Just React to Your Database</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet"/>
+  <style>
+    /* ── Reset & Variables ─────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-0: #f0f2f5;
+      --bg-1: #ffffff;
+      --bg-2: #f8f9fb;
+      --bg-card: #ffffff;
+      --bg-card-hover: #f8f9fb;
+      --border: #e2e6ed;
+      --border-bright: #c8d0dc;
+
+      --green:  #0da271;
+      --blue:   #2563eb;
+      --purple: #7c3aed;
+      --orange: #ea7c1e;
+      --red:    #dc2626;
+      --yellow: #d97706;
+
+      --text-1: #111827;
+      --text-2: #4b5563;
+      --text-3: #9ca3af;
+
+      --font: 'Inter', sans-serif;
+      --mono: 'JetBrains Mono', monospace;
+
+      --radius: 12px;
+      --radius-sm: 8px;
+
+      --shadow-sm: 0 1px 3px rgba(0,0,0,0.07), 0 1px 2px rgba(0,0,0,0.05);
+      --shadow-md: 0 4px 12px rgba(0,0,0,0.08), 0 1px 3px rgba(0,0,0,0.05);
+    }
+
+    html, body { height: 100%; }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg-0);
+      color: var(--text-1);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Scrollbar ──────────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 2px; }
+
+    /* ── NAV ────────────────────────────────────────────────────── */
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      height: 64px;
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      flex-shrink: 0;
+      z-index: 100;
+    }
+
+    .nav-brand {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .nav-logo {
+      font-size: 16px;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--blue), var(--purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: -0.2px;
+      text-transform: uppercase;
+    }
+
+    .nav-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-1);
+      letter-spacing: -0.5px;
+    }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .tech-stack {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-right: 16px;
+      border-right: 1px solid var(--border);
+    }
+
+    .tech-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-2);
+      padding: 4px 8px;
+      background: var(--bg-2);
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
+    .tech-item.quarkus { color: #4695eb; border-color: #4695eb44; }
+    .tech-item.debezium { color: #ff004a; border-color: #ff004a44; }
+    .tech-item.postgres { color: #336791; border-color: #33679144; }
+    .tech-item.java     { color: #ed8b00; border-color: #ed8b0044; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    .badge-live {
+      background: #fee2e2;
+      border: 1px solid #fca5a5;
+      color: var(--red);
+    }
+
+    .badge-sim {
+      background: #d1fae5;
+      border: 1px solid #6ee7b7;
+      color: var(--green);
+      cursor: default;
+    }
+
+    .badge-sim.stopped {
+      background: #f3f4f6;
+      border-color: var(--border);
+      color: var(--text-3);
+    }
+
+    .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .dot.pulse {
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: 0.4; transform: scale(0.8); }
+    }
+
+    /* ── MAIN LAYOUT ────────────────────────────────────────────── */
+    .main {
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      gap: 0;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ── LEFT PANEL ─────────────────────────────────────────────── */
+    .left-panel {
+      background: #ffffff;
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: var(--shadow-sm);
+      transition: box-shadow 0.2s, border-color 0.2s;
+    }
+
+    .card:hover {
+      border-color: var(--border-bright);
+      box-shadow: var(--shadow-md);
+    }
+
+    .card-title {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: var(--text-3);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .card-title-icon { font-size: 13px; }
+
+    /* ── FORM ELEMENTS ──────────────────────────────────────────── */
+    label {
+      display: block;
+      font-size: 11px;
+      color: var(--text-2);
+      margin-bottom: 4px;
+      font-weight: 500;
+    }
+
+    input, select {
+      width: 100%;
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-1);
+      font-family: var(--mono);
+      font-size: 13px;
+      padding: 7px 10px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(37,99,235,0.1);
+      background: #fff;
+    }
+
+    select option { background: #fff; color: var(--text-1); }
+
+    .form-row { margin-bottom: 10px; }
+    .form-row:last-child { margin-bottom: 0; }
+
+    /* ── BUTTONS ────────────────────────────────────────────────── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 16px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.15s;
+      width: 100%;
+    }
+
+    .btn:active { transform: scale(0.97); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--blue), var(--purple));
+      color: #fff;
+      box-shadow: 0 2px 6px rgba(37,99,235,0.25);
+    }
+
+    .btn-primary:hover {
+      box-shadow: 0 4px 14px rgba(37,99,235,0.35);
+      filter: brightness(1.05);
+    }
+
+    .btn-green {
+      background: var(--green);
+      color: #fff;
+      box-shadow: 0 2px 6px rgba(13,162,113,0.25);
+    }
+
+    .btn-green:hover {
+      box-shadow: 0 4px 14px rgba(13,162,113,0.35);
+      filter: brightness(1.07);
+    }
+
+    .btn-orange {
+      background: var(--orange);
+      color: #fff;
+      box-shadow: 0 2px 6px rgba(234,124,30,0.25);
+    }
+
+    .btn-orange:hover {
+      box-shadow: 0 4px 14px rgba(234,124,30,0.35);
+      filter: brightness(1.07);
+    }
+
+    .btn-red {
+      background: #fff1f2;
+      border: 1px solid #fca5a5;
+      color: var(--red);
+    }
+
+    .btn-red:hover {
+      background: #fee2e2;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    /* ── SIM STATUS ─────────────────────────────────────────────── */
+    .sim-status {
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-3);
+      margin-bottom: 10px;
+    }
+
+    .sim-status span {
+      font-family: var(--mono);
+      font-weight: 700;
+    }
+
+    .sim-status .running  { color: var(--green); }
+    .sim-status .stopped  { color: var(--text-3); }
+
+    /* ── RIGHT PANEL ────────────────────────────────────────────── */
+    .right-panel {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--bg-0);
+    }
+
+    /* ── FRAUD FEED ─────────────────────────────────────────────── */
+    .fraud-section {
+      flex: 1;
+      padding: 16px 20px 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: var(--text-2);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .alert-count {
+      background: var(--red);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 10px;
+      font-family: var(--mono);
+      min-width: 22px;
+      text-align: center;
+    }
+
+    .fraud-feed {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-right: 4px;
+    }
+
+    /* ── ALERT CARD ─────────────────────────────────────────────── */
+    .alert-card {
+      border-radius: var(--radius);
+      padding: 20px 24px;
+      display: flex;
+      gap: 18px;
+      align-items: flex-start;
+      border: 1px solid;
+      animation: slideIn 0.4s cubic-bezier(0.34,1.56,0.64,1);
+      position: relative;
+      background: #fff;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(40px) scale(0.95); }
+      to   { opacity: 1; transform: translateX(0)    scale(1); }
+    }
+
+    .alert-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0;
+      width: 4px; height: 100%;
+      border-top-left-radius: var(--radius);
+      border-bottom-left-radius: var(--radius);
+    }
+
+    .alert-card.high-amount {
+      border-color: #fed7aa;
+      box-shadow: 0 1px 4px rgba(234,124,30,0.1);
+    }
+
+    .alert-card.high-amount::before { background: var(--orange); }
+
+    .alert-card.impossible-travel {
+      border-color: #fecaca;
+      box-shadow: 0 1px 4px rgba(220,38,38,0.1);
+    }
+
+    .alert-card.impossible-travel::before { background: var(--red); }
+
+    .alert-avatar {
+      width: 52px; height: 52px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 700;
+      flex-shrink: 0;
+      font-family: var(--mono);
+    }
+
+    .high-amount     .alert-avatar { background: #ffedd5; color: var(--orange); }
+    .impossible-travel .alert-avatar { background: #fee2e2; color: var(--red); }
+
+    .alert-body { flex: 1; min-width: 0; }
+
+    .alert-header {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+
+    .alert-type-badge {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+
+    .high-amount     .alert-type-badge { background: #ffedd5; color: var(--orange); }
+    .impossible-travel .alert-type-badge { background: #fee2e2; color: var(--red); }
+
+    .alert-name {
+      font-weight: 800;
+      font-size: 18px;
+      color: var(--text-1);
+      flex: 1;
+    }
+
+    .alert-time {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--text-3);
+    }
+
+    .alert-stats {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 6px;
+      white-space: normal;
+      word-break: break-word;
+    }
+
+    .high-amount     .stat-pill { background: #fff7ed; color: var(--orange); border: 1px solid #fed7aa; }
+    .impossible-travel .stat-pill { background: #fff1f2; color: var(--red); border: 1px solid #fecaca; }
+
+    .empty-feed {
+      text-align: center;
+      padding: 32px 16px;
+      color: var(--text-3);
+      font-size: 13px;
+      background: #fff;
+      border-radius: var(--radius);
+      border: 1px dashed var(--border);
+    }
+
+    .empty-feed .emoji { font-size: 32px; display: block; margin-bottom: 10px; }
+
+    /* ── DIVIDER ────────────────────────────────────────────────── */
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 14px 20px;
+    }
+
+    /* ── PERSONS GRID ───────────────────────────────────────────── */
+    .persons-section {
+      flex: 0 0 auto;
+      max-height: 300px;
+      padding: 0 20px 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .persons-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: 8px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .person-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      text-align: center;
+      transition: all 0.2s;
+      animation: fadeIn 0.3s ease;
+      box-shadow: var(--shadow-sm);
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.9); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+
+    .person-card:hover {
+      border-color: var(--border-bright);
+      box-shadow: var(--shadow-md);
+      transform: translateY(-2px);
+    }
+
+    .person-avatar {
+      width: 32px; height: 32px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      font-family: var(--mono);
+      flex-shrink: 0;
+    }
+
+    .person-name {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-1);
+      line-height: 1.2;
+    }
+
+    .person-location {
+      font-size: 10px;
+      color: var(--text-3);
+      font-family: var(--mono);
+    }
+
+    .no-persons {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--text-3);
+      font-size: 13px;
+    }
+
+    .no-persons .big { font-size: 40px; display: block; margin-bottom: 12px; }
+
+    /* ── TOAST ──────────────────────────────────────────────────── */
+    #toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 999;
+    }
+
+    .toast {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 500;
+      animation: toastIn 0.3s ease;
+      max-width: 280px;
+      box-shadow: var(--shadow-md);
+    }
+
+    .toast.success { border-color: #6ee7b7; color: var(--green); }
+    .toast.error   { border-color: #fca5a5; color: var(--red); }
+    .toast.info    { border-color: #93c5fd; color: var(--blue); }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── FLASH EFFECT ON NEW ALERTS ─────────────────────────────── */
+    @keyframes flash-border {
+      0%   { box-shadow: 0 0 0 3px rgba(220,38,38,0.3); }
+      50%  { box-shadow: 0 0 0 6px rgba(220,38,38,0.15); }
+      100% { box-shadow: 0 1px 4px rgba(220,38,38,0.1); }
+    }
+
+    .alert-card.new { animation: slideIn 0.4s cubic-bezier(0.34,1.56,0.64,1), flash-border 1s ease 0.3s; }
+
+    /* ── SSE CONNECTION STATUS ──────────────────────────────────── */
+    #sse-status {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--text-3);
+      transition: background 0.3s;
+    }
+    #sse-status.connected    { background: var(--green); }
+    #sse-status.reconnecting { background: var(--yellow); animation: pulse 1s infinite; }
+  </style>
+</head>
+<body>
+
+  <!-- ── NAVBAR ──────────────────────────────────────────────────────────── -->
+  <nav>
+    <div class="nav-brand">
+      <div class="nav-logo">JAVA & CDC</div>
+      <div class="nav-title">Don't Ask, Don't Poll: Just React to Your Database</div>
+    </div>
+    <div class="nav-right">
+      <div class="tech-stack">
+        <span class="tech-item java">☕ Java</span>
+        <span class="tech-item quarkus">🚀 Quarkus</span>
+        <span class="tech-item debezium">🐝 Debezium</span>
+        <span class="tech-item postgres">🐘 Postgres</span>
+      </div>
+      <div id="sse-status" title="SSE connection status"></div>
+      <div class="badge badge-live">
+        <div class="dot pulse"></div>
+        LIVE
+      </div>
+      <div class="badge badge-sim stopped" id="sim-badge">
+        <div class="dot" id="sim-dot"></div>
+        <span id="sim-label">SIMULATOR OFF</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ── MAIN GRID ─────────────────────────────────────────────────────── -->
+  <div class="main">
+
+    <!-- ── LEFT PANEL — CONTROLS ─────────────────────────────────────── -->
+    <div class="left-panel">
+
+      <!-- CREATE PERSON -->
+      <div class="card">
+        <div class="card-title">
+          <span class="card-title-icon">👤</span> Persons
+        </div>
+        <button class="btn btn-green" onclick="createPerson()">
+          ➕ Create Random Person
+        </button>
+      </div>
+
+      <!-- MAKE TRANSFER -->
+      <div class="card">
+        <div class="card-title">
+          <span class="card-title-icon">💸</span> Make Transfer
+        </div>
+        <div class="form-row">
+          <label>Person</label>
+          <select id="transfer-person">
+            <option value="">— select person —</option>
+            {#for p in persons}
+            <option value="{p.id}">{p.name} ({p.location})</option>
+            {/for}
+          </select>
+        </div>
+        <div class="form-row">
+          <label>Amount (USD)</label>
+          <input type="number" id="transfer-amount" min="1" max="100000" step="100" value="5000" placeholder="5000"/>
+        </div>
+        <div class="form-row">
+          <label>City</label>
+          <select id="transfer-city">
+            {#for city in cities}
+            <option value="{city.name}">{city.name}</option>
+            {/for}
+          </select>
+        </div>
+        <button class="btn btn-primary" onclick="makeTransfer()">
+          🚀 Send Transfer
+        </button>
+      </div>
+
+      <!-- CHANGE CITY -->
+      <div class="card">
+        <div class="card-title">
+          <span class="card-title-icon">🏙️</span> Change City
+        </div>
+        <div class="form-row">
+          <label>Person</label>
+          <select id="city-person">
+            <option value="">— select person —</option>
+            {#for p in persons}
+            <option value="{p.id}">{p.name}</option>
+            {/for}
+          </select>
+        </div>
+        <div class="form-row">
+          <label>New City</label>
+          <select id="city-target">
+            {#for city in cities}
+            <option value="{city.name}">{city.name}</option>
+            {/for}
+          </select>
+        </div>
+        <button class="btn btn-orange" onclick="changeCity()">
+          ✈️ Move Person
+        </button>
+      </div>
+
+      <!-- SIMULATOR -->
+      <div class="card">
+        <div class="card-title">
+          <span class="card-title-icon">🤖</span> Simulator
+        </div>
+        <div class="sim-status">
+          Status: <span id="sim-text" class="stopped">STOPPED</span>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-green" onclick="startSimulator()">▶ Start</button>
+          <button class="btn btn-red"   onclick="stopSimulator()">■ Stop</button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ── RIGHT PANEL ───────────────────────────────────────────────── -->
+    <div class="right-panel">
+
+      <!-- FRAUD FEED -->
+      <div class="fraud-section">
+        <div class="section-header">
+          <div class="section-title">
+            ⚠️ Live Fraud Feed
+            <span class="alert-count" id="alert-count">{recentAlerts.size}</span>
+          </div>
+        </div>
+
+        <div class="fraud-feed" id="fraud-feed">
+          {#if recentAlerts.isEmpty()}
+          <div class="empty-feed">
+            <span class="emoji">🔍</span>
+            No fraud detected yet.<br/>
+            Create some persons and start the simulator!
+          </div>
+          {#else}
+          {#for alert in recentAlerts}
+          <div class="alert-card {#if alert.alertType == 'HIGH_AMOUNT'}high-amount{#else}impossible-travel{/if}">
+            <div class="alert-avatar">{alert.personName.substring(0, 2)}</div>
+            <div class="alert-body">
+              <div class="alert-header">
+                <span class="alert-type-badge">
+                  {#if alert.alertType == 'HIGH_AMOUNT'}💰 HIGH AMOUNT{#else}⚡ IMPOSSIBLE TRAVEL{/if}
+                </span>
+                <span class="alert-name">{alert.personName}</span>
+                <span class="alert-time">{alert.detectedAt}</span>
+              </div>
+              {#if alert.alertType == 'HIGH_AMOUNT'}
+              <div class="alert-stats">
+                <span class="stat-pill">💵 ${alert.amount}</span>
+                <span class="stat-pill">📍 {alert.fromLocation ?: alert.toLocation}</span>
+              </div>
+              {#else}
+              <div class="alert-stats">
+                <span class="stat-pill">📍 {alert.fromLocation} → {alert.toLocation}</span>
+                {#if alert.distanceKm != null}<span class="stat-pill">📏 {alert.distanceKm.intValue()} km</span>{/if}
+                {#if alert.speedKmh != null}<span class="stat-pill">💨 {alert.speedKmh.intValue()} km/h</span>{/if}
+                {#if alert.elapsedSeconds != null}<span class="stat-pill">⏱ {alert.elapsedSeconds.intValue()}s</span>{/if}
+              </div>
+              {/if}
+            </div>
+          </div>
+          {/for}
+          {/if}
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- PERSONS GRID -->
+      <div class="persons-section">
+        <div class="section-header">
+          <div class="section-title">👥 Recent Persons (Last 10)</div>
+        </div>
+
+        <div class="persons-grid" id="persons-grid">
+          {#if persons.isEmpty()}
+          <div class="no-persons" style="grid-column: 1/-1">
+            <span class="big">👤</span>
+            No persons yet.<br/>Click <strong>Create Random Person</strong> to get started.
+          </div>
+          {#else}
+          {#for p in persons}
+          <div class="person-card" id="person-{p.id}" style="border-color: {p.id \% 6 == 0 ? 'rgba(0,212,170,0.2)' : p.id \% 6 == 1 ? 'rgba(79,172,254,0.2)' : p.id \% 6 == 2 ? 'rgba(168,85,247,0.2)' : p.id \% 6 == 3 ? 'rgba(255,159,67,0.2)' : p.id \% 6 == 4 ? 'rgba(255,59,92,0.2)' : 'rgba(255,214,10,0.2)'}">
+            <div class="person-avatar" style="background: {p.id \% 6 == 0 ? 'rgba(0,212,170,0.15)' : p.id \% 6 == 1 ? 'rgba(79,172,254,0.15)' : p.id \% 6 == 2 ? 'rgba(168,85,247,0.15)' : p.id \% 6 == 3 ? 'rgba(255,159,67,0.15)' : p.id \% 6 == 4 ? 'rgba(255,59,92,0.15)' : 'rgba(255,214,10,0.15)'}; color: {p.id \% 6 == 0 ? '#00d4aa' : p.id \% 6 == 1 ? '#4facfe' : p.id \% 6 == 2 ? '#a855f7' : p.id \% 6 == 3 ? '#ff9f43' : p.id \% 6 == 4 ? '#ff3b5c' : '#ffd60a'}">
+              {p.initials()}
+            </div>
+            <div class="person-name">{p.name}</div>
+            <div class="person-location">📍 {p.location}</div>
+          </div>
+          {/for}
+          {/if}
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── TOAST CONTAINER ─────────────────────────────────────────────────── -->
+  <div id="toast-container"></div>
+
+
+  <!-- ── JAVASCRIPT ────────────────────────────────────────────────── -->
+  <script src="/app.js"></script>
+</body>
+</html>

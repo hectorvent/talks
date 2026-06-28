@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>24 milissegundos · Floci &amp; native Java</title>
+
+  <!-- reveal.js core + code-highlight theme (CDN, no build step) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5/plugin/highlight/monokai.css" />
+
+  <style>
+    /* ── Floci brand theme on top of reveal.js ───────────────────────────── */
+    :root {
+      --bg: #efeffb; --surface: #ffffff; --surface2: #f3f3fc; --surface3: #dfe1f6;
+      --border: #c2c4eb; --brand: #5559a7; --brand-deep: #282b62; --brand-700: #36397d;
+      --brand-300: #9fa2db; --text: #1d1f49; --muted: #767ac1; --muted2: #8b92a6;
+      --aws: #ff9900; --az: #0078d4; --gcp: #34a853; --win: #2e9e57; --lose: #c0473a;
+      /* reveal variables */
+      --r-background-color: transparent;
+      --r-main-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --r-main-font-size: 30px;
+      --r-main-color: var(--text);
+      --r-heading-font: var(--r-main-font);
+      --r-heading-color: var(--brand-deep);
+      --r-heading-font-weight: 800;
+      --r-link-color: var(--brand);
+      --r-link-color-hover: var(--brand-700);
+    }
+
+    .reveal-viewport {
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(rgba(159,162,219,.16) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(159,162,219,.16) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    .reveal { font-family: var(--r-main-font); }
+    .reveal h1 { font-size: 2.5em; line-height: 1.08; letter-spacing: -.01em; text-transform: none; }
+    .reveal h2 { font-size: 1.5em; line-height: 1.15; text-transform: none; margin-bottom: .5em; }
+    .reveal h3, .reveal h4 { text-transform: none; color: var(--brand-deep); }
+    .reveal p { line-height: 1.5; }
+    .reveal a { text-decoration: none; border-bottom: 1px dashed var(--brand); }
+    .reveal strong, .reveal b { color: var(--brand-deep); }
+    .reveal section img { border: none; box-shadow: none; background: none; margin: 0; }
+    .reveal .slide-number { background: rgba(40,43,98,.6); }
+    .reveal .progress { color: var(--brand); height: 5px; }
+
+    .sub { color: var(--muted2); font-size: .82em; line-height: 1.6; max-width: 24em; margin: .4em auto 0; }
+    .muted { color: var(--muted2); }
+    .brand { color: var(--brand); }
+
+    /* Eyebrow tag */
+    .tag {
+      display: inline-block; background: var(--surface3); border: 1px solid var(--brand-300);
+      color: var(--brand); padding: .25em .8em; border-radius: 2em; font-size: .5em;
+      font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-bottom: .7em;
+    }
+
+    /* Hero / title */
+    .hero-logo { width: 230px; margin-bottom: .5em; }
+    .hero-tagline { font-size: 1.1em; font-weight: 700; color: var(--brand-deep); }
+
+    /* Big number */
+    .big-number {
+      font-size: 8.5em; font-weight: 900; line-height: .9; letter-spacing: -.04em;
+      background: linear-gradient(135deg, #36397d 0%, #5559a7 45%, #9fa2db 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+      margin-bottom: .15em;
+    }
+    .big-number span { font-size: .2em; font-weight: 800; -webkit-text-fill-color: var(--brand); color: var(--brand); }
+
+    /* About */
+    .about { display: flex; gap: 1.4em; align-items: center; max-width: 1000px; margin: 0 auto; text-align: left; }
+    .about img { width: 200px; height: 200px; border-radius: 50%; object-fit: cover; border: 3px solid var(--border); box-shadow: 0 6px 18px rgba(40,43,98,.18); flex-shrink: 0; }
+    .about .role { color: var(--brand); font-weight: 600; font-size: .8em; margin-bottom: .4em; }
+    .about p { font-size: .7em; color: var(--muted2); line-height: 1.6; margin-bottom: .6em; }
+
+    /* Chips */
+    .chips { display: flex; flex-wrap: wrap; gap: .4em; }
+    .chip { background: var(--surface2); border: 1px solid var(--border); border-radius: .4em; padding: .25em .7em; font-size: .58em; color: var(--muted); }
+    .chip b { color: var(--brand); }
+
+    /* Point list */
+    .point-list { display: flex; flex-direction: column; gap: .55em; max-width: 1000px; margin: .3em auto 0; text-align: left; }
+    .point { display: flex; align-items: flex-start; gap: .6em; font-size: .72em; line-height: 1.45; }
+    .point-ic { flex-shrink: 0; width: 1.7em; height: 1.7em; border-radius: .35em; display: flex; align-items: center; justify-content: center; font-size: 1.1em; background: var(--surface3); border: 1px solid var(--brand-300); }
+    .legend { font-size: .55em; color: var(--muted2); margin-top: 1em; }
+    .legend b { color: var(--brand); }
+
+    /* Cards */
+    .card-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .6em; max-width: 1000px; margin: 0 auto; text-align: left; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: .5em; padding: .8em .9em; position: relative; overflow: hidden; }
+    .card::after { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 4px; }
+    .card.c-brand::after { background: linear-gradient(90deg, #5559a7, #36397d); }
+    .card.c-aws::after { background: linear-gradient(90deg, #ffb347, #ff9900); }
+    .card.c-az::after { background: linear-gradient(90deg, #3aa0ec, #0078d4); }
+    .card.c-gcp::after { background: linear-gradient(90deg, #5cc878, #34a853); }
+    .card .ic { font-size: 1.4em; }
+    .card h4 { font-size: .7em; margin: .25em 0 .25em; }
+    .card p { font-size: .56em; color: var(--muted2); line-height: 1.5; }
+
+    /* Cloud cards */
+    .clouds { display: grid; grid-template-columns: repeat(3,1fr); gap: 1em; max-width: 1000px; margin: 0 auto; }
+    .cloud { background: var(--surface); border: 1px solid var(--border); border-radius: .6em; padding: 1.1em .8em; position: relative; overflow: hidden; }
+    .cloud::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 5px; }
+    .cloud.aws::before { background: var(--aws); } .cloud.az::before { background: var(--az); } .cloud.gcp::before { background: var(--gcp); }
+    .cloud img { width: 150px; }
+    .cloud .port { font-size: .6em; color: var(--brand); font-family: monospace; margin-top: .5em; }
+
+    /* Comparison table */
+    table.cmp { border-collapse: collapse; margin: 0 auto; font-size: .68em; min-width: 760px; }
+    table.cmp th, table.cmp td { border: 1px solid var(--border); padding: .5em .9em; text-align: left; }
+    table.cmp thead th { background: var(--surface2); font-size: .82em; text-transform: uppercase; letter-spacing: .05em; color: var(--muted2); }
+    table.cmp .win { color: var(--win); font-weight: 700; }
+    table.cmp .lose { color: var(--lose); font-weight: 600; }
+
+    /* Fit cols */
+    .fit-cols { display: grid; grid-template-columns: 1fr 1fr; gap: .7em; max-width: 1000px; margin: 0 auto; text-align: left; }
+    .fit { background: var(--surface); border: 1px solid var(--border); border-radius: .5em; padding: .8em 1em; }
+    .fit.good { border-top: 4px solid var(--win); } .fit.bad { border-top: 4px solid var(--lose); }
+    .fit h4 { font-size: .72em; margin-bottom: .5em; }
+    .fit ul { list-style: none; margin: 0; }
+    .fit li { font-size: .58em; color: var(--muted2); padding-left: 1.2em; position: relative; margin: .35em 0; line-height: 1.4; }
+    .fit.good li::before { content: "✓"; position: absolute; left: 0; color: var(--win); font-weight: 800; }
+    .fit.bad li::before { content: "✕"; position: absolute; left: 0; color: var(--lose); font-weight: 800; }
+
+    /* Takeaways */
+    .takeaways { display: flex; flex-direction: column; gap: .5em; max-width: 1000px; margin: 0 auto; text-align: left; }
+    .takeaway { display: flex; gap: .7em; align-items: flex-start; background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--brand); border-radius: .5em; padding: .6em .9em; }
+    .takeaway .n { font-size: 1.4em; font-weight: 900; color: var(--brand-300); line-height: 1; }
+    .takeaway p { font-size: .68em; line-height: 1.45; }
+
+    /* Demo cue */
+    .demo-cue { display: inline-flex; align-items: center; gap: .5em; margin-top: .8em; padding: .5em 1em; border-radius: .5em; background: var(--brand-deep); color: #fff; font-weight: 700; font-size: .6em; }
+    .demo-cue .ping { width: .5em; height: .5em; border-radius: 50%; background: #27c93f; }
+
+    /* Stack chips */
+    .stack { display: flex; flex-wrap: wrap; gap: .5em; justify-content: center; max-width: 1000px; margin: 0 auto; }
+    .stack .s { background: var(--surface); border: 1px solid var(--border); border-radius: .5em; padding: .45em .9em; font-size: .62em; color: var(--brand-deep); }
+    .stack .s b { color: var(--brand); }
+
+    /* Services chips */
+    .svcs { display: flex; flex-wrap: wrap; gap: .45em; justify-content: center; max-width: 900px; margin: 0 auto; }
+    .svc { background: var(--surface3); border: 1px solid var(--brand-300); border-radius: .5em; padding: .4em .9em; font-size: .62em; font-weight: 600; color: var(--brand); }
+
+    /* Architecture flow */
+    .arch { display: flex; align-items: center; justify-content: center; background: var(--surface); border: 1px solid var(--border); border-radius: .7em; padding: .8em 1em; max-width: 1050px; margin: 0 auto; }
+    .box { display: flex; flex-direction: column; align-items: center; gap: .2em; padding: .6em 1em; border-radius: .5em; border: 2px solid transparent; }
+    .box.app { background: rgba(40,43,98,.07); border-color: rgba(40,43,98,.25); }
+    .box.sqs { background: rgba(85,89,167,.08); border-color: rgba(85,89,167,.25); }
+    .box.lam { background: rgba(255,153,0,.08); border-color: rgba(255,153,0,.3); }
+    .box.ddb { background: rgba(52,168,83,.08); border-color: rgba(52,168,83,.25); }
+    .box .ic { font-size: 1.5em; } .box .nm { font-weight: 800; font-size: .62em; color: var(--brand-deep); }
+    .box .dt { font-size: .48em; color: var(--muted2); font-family: monospace; }
+    .arr { display: flex; flex-direction: column; align-items: center; padding: 0 .4em; }
+    .arr .lbl { font-size: .42em; color: var(--muted2); text-transform: uppercase; letter-spacing: .05em; }
+    .arr .ln { font-size: 1.3em; color: var(--brand-300); }
+
+    /* Terminal */
+    .term { border-radius: .5em; overflow: hidden; border: 1px solid var(--brand-700); max-width: 760px; margin: 0 auto; text-align: left; box-shadow: 0 8px 20px rgba(40,43,98,.18); }
+    .term .head { display: flex; align-items: center; gap: .35em; padding: .4em .7em; background: #282b62; }
+    .term .head i { width: .55em; height: .55em; border-radius: 50%; display: inline-block; }
+    .term .head .t { margin-left: .4em; font-size: .42em; letter-spacing: .08em; text-transform: uppercase; color: #9fa2db; font-family: monospace; }
+    .term .body { background: #1d1f49; padding: .7em .9em; font-family: monospace; font-size: .6em; line-height: 1.8; color: #e7e8f5; }
+    .term .cmd::before { content: "$ "; color: #767ac1; font-weight: 700; }
+    .term .ok { color: #9fe6a0; }
+
+    /* Code (highlight plugin) */
+    .reveal pre { width: 1000px; margin: 0 auto; box-shadow: 0 8px 24px rgba(40,43,98,.25); border-radius: .5em; font-size: .56em; }
+    .reveal pre code { padding: 1.1em 1.3em; border-radius: .5em; max-height: none; }
+
+    /* Contact */
+    .contact { display: flex; gap: 1.6em; align-items: center; max-width: 1050px; margin: 0 auto; text-align: left; }
+    .contact .left { flex: 1; }
+    .contact .id { display: flex; align-items: center; gap: .6em; margin-bottom: .6em; }
+    .contact .id img { width: 90px; height: 90px; border-radius: 50%; object-fit: cover; border: 3px solid var(--border); }
+    .contact .nm { font-size: .9em; font-weight: 800; color: var(--brand-deep); }
+    .contact .role { color: var(--brand); font-weight: 600; font-size: .6em; }
+    .contact ul { list-style: none; margin: 0; display: flex; flex-direction: column; gap: .35em; }
+    .contact li { display: flex; align-items: center; gap: .5em; font-size: .64em; }
+    .contact li .ci { width: 1.4em; height: 1.4em; display: flex; align-items: center; justify-content: center; background: var(--surface3); border: 1px solid var(--brand-300); border-radius: .35em; font-size: .8em; font-weight: 800; color: var(--brand); }
+    .contact .note { margin-top: .7em; font-size: .58em; color: var(--muted2); font-style: italic; }
+    .qr { display: flex; flex-direction: column; align-items: center; gap: .5em; background: var(--surface); border: 1px solid var(--border); border-radius: .6em; padding: .9em; box-shadow: 0 6px 18px rgba(40,43,98,.12); }
+    .qr img { width: 210px; height: 210px; }
+    .qr .cap { font-size: .5em; font-weight: 700; color: var(--brand-deep); }
+
+    code.inline { background: var(--surface2); border: 1px solid var(--border); border-radius: .3em; padding: .05em .35em; font-family: monospace; font-size: .85em; color: var(--brand); }
+  </style>
+</head>
+<body>
+<div class="reveal">
+  <div class="slides">
+
+    <!-- 1 · Title -->
+    <section>
+      <img class="hero-logo" src="assets/floci-logo.svg" alt="floci" />
+      <div class="tag">Java User Group · GraalVM native image</div>
+      <h1>24 milissegundos</h1>
+      <p class="hero-tagline">o que um cloud local me ensinou sobre Java nativo</p>
+      <p class="sub">Hector Ventura · criador e mantenedor do Floci · early Quarkus committer<br /><a href="https://hectorvent.dev">hectorvent.dev</a></p>
+      <aside class="notes">Your name, handle, "creator and maintainer of Floci". One line: early Quarkus committer — that credential buys the room's trust on native image.</aside>
+    </section>
+
+    <!-- 2 · About -->
+    <section>
+      <h2>Hector Ventura</h2>
+      <div class="about">
+        <img src="assets/hector_perfil.png" alt="Hector Ventura" />
+        <div>
+          <div class="role">Lead Software Engineer · McKinney, Texas</div>
+          <p>18+ years building backend systems, distributed services, and cloud-native applications. Creator of the Floci local cloud emulators for AWS, Azure, and GCP. Quarkus 1,000 Contributor, and a contributor to Debezium and Eclipse Vert.x.</p>
+          <div class="chips">
+            <span class="chip"><b>Java</b></span><span class="chip">Quarkus</span><span class="chip">Vert.x</span>
+            <span class="chip">GraalVM native</span><span class="chip">Docker / Podman</span><span class="chip">Kafka · Debezium</span>
+            <span class="chip">PostgreSQL · DynamoDB</span><span class="chip">Terraform</span><span class="chip">VoIP / Telecom</span>
+          </div>
+        </div>
+      </div>
+      <p class="sub"><a href="https://hectorvent.dev/about">hectorvent.dev/about</a> · B.Sc. Computer Science (UASD) · Java Dominicano community</p>
+    </section>
+
+    <!-- 3 · The number -->
+    <section>
+      <div class="big-number">24<span>ms</span></div>
+      <p class="sub" style="font-size:.95em; max-width:30em;">That is how long my local AWS takes to be <strong>ready to serve requests</strong>. Not the JVM warmed up. Ready.</p>
+      <aside class="notes">"That is how long my local AWS takes to be ready to serve requests. Not the JVM warmed up. Ready. Let me show you, then I will tell you how." Trigger Demo A (floci start / floci doctor / docker stats).</aside>
+    </section>
+
+    <!-- 4 · Dependency, not an app -->
+    <section>
+      <div class="tag">The problem</div>
+      <h2>A local cloud is a dependency, not an app</h2>
+      <div class="point-list">
+        <div class="point"><span class="point-ic">🔁</span><div>You do not start it once. <b>CI starts it on every pipeline.</b> Every developer starts it on every test run.</div></div>
+        <div class="point"><span class="point-ic">📈</span><div>Multiply by a team. Multiply by a year.</div></div>
+        <div class="point"><span class="point-ic">⏱️</span><div>At that frequency, startup time and idle memory are not vanity metrics. <b>They are the product.</b></div></div>
+      </div>
+    </section>
+
+    <!-- 5 · The incumbent -->
+    <section>
+      <div class="tag">The weight of the incumbent</div>
+      <h2>Floci vs LocalStack Community</h2>
+      <table class="cmp">
+        <thead><tr><th>&nbsp;</th><th>Floci (native)</th><th>LocalStack Community</th></tr></thead>
+        <tbody>
+          <tr><td>Startup</td><td class="win">~24 ms</td><td class="lose">~3.3 s</td></tr>
+          <tr><td>Idle memory</td><td class="win">~13 MiB</td><td class="lose">~143 MiB</td></tr>
+          <tr><td>Image size</td><td class="win">~90 MB</td><td class="lose">~1.0 GB</td></tr>
+          <tr><td>Auth token</td><td class="win">None</td><td class="lose">Required since Mar 2026</td></tr>
+          <tr><td>License</td><td class="win">MIT</td><td class="lose">Restricted</td></tr>
+        </tbody>
+      </table>
+      <p class="sub" style="font-size:.62em;">A 3 second start is fine once. It is not fine as the first step of 400 test classes.</p>
+      <aside class="notes">A 3-second start is fine once. It is not fine as the first step of 400 test classes.</aside>
+    </section>
+
+    <!-- 6 · Thesis -->
+    <section>
+      <div class="tag">The thesis</div>
+      <h2 style="max-width:18em; margin-left:auto; margin-right:auto;">"What if the emulator felt like a native CLI, not a server you wait for?"</h2>
+      <p class="sub" style="font-size:.95em; max-width:30em;">That single requirement is what pushed the whole project onto <b class="brand">GraalVM native image</b>. The rest of this talk is what that decision cost, and what it bought.</p>
+    </section>
+
+    <!-- 7 · What Floci is -->
+    <section>
+      <div class="tag">Meet the subject</div>
+      <h2>What Floci is</h2>
+      <p class="sub" style="font-size:.85em; max-width:34em; margin-bottom:1em;">Free, MIT, a local emulator for AWS, Azure, and GCP. Point your existing SDK or CLI at localhost and keep your workflow.</p>
+      <div class="clouds">
+        <div class="cloud aws"><img src="assets/floci-aws-logo.svg" alt="floci AWS" /><div class="port">:4566</div></div>
+        <div class="cloud az"><img src="assets/floci-az-logo.svg" alt="floci Azure" /><div class="port">:4577</div></div>
+        <div class="cloud gcp"><img src="assets/floci-gcp-logo.svg" alt="floci GCP" /><div class="port">:4588</div></div>
+      </div>
+      <p class="sub" style="font-size:.62em;">Context, not a pitch: 65 AWS services, 14.5k GitHub stars. Now let us move on.</p>
+    </section>
+
+    <!-- 8 · The stack -->
+    <section>
+      <div class="tag">The stack</div>
+      <h2>Native, on purpose</h2>
+      <div class="stack">
+        <span class="s"><b>Java 25</b></span><span class="s"><b>Quarkus</b></span>
+        <span class="s"><b>Mandrel</b> / GraalVM native image</span><span class="s"><b>Vert.x</b> · HTTP + embedded DNS</span>
+        <span class="s"><b>Netty</b> · I/O substrate</span><span class="s">Maven · single module</span>
+      </div>
+      <p class="sub" style="font-size:.85em; max-width:30em;">Everything you are about to hear about native image is from <b class="brand">shipping this</b>, not from a benchmark repo.</p>
+    </section>
+
+    <!-- 9 · What native image does -->
+    <section>
+      <div class="tag">GraalVM native image</div>
+      <h2>What native image actually does</h2>
+      <div class="card-grid">
+        <div class="card c-brand"><div class="ic">🧩</div><h4>Closed-world AOT</h4><p>Ahead-of-time compilation. Every class, method, and reflective access that can run must be known at build time.</p></div>
+        <div class="card c-gcp"><div class="ic">⚡</div><h4>No JIT, no warmup</h4><p>Much of the initialization happens at build time, so the process is "already warm" the moment it starts.</p></div>
+        <div class="card c-aws"><div class="ic">⚖️</div><h4>The trade you sign</h4><p>Tiny and instant at runtime, in exchange for declaring all of your dynamic behavior up front.</p></div>
+        <div class="card c-az"><div class="ic">🎯</div><h4>Fail fast, not late</h4><p>What is not reachable at build time is gone at runtime. The discipline is the price of the speed.</p></div>
+      </div>
+    </section>
+
+    <!-- 10 · Transition -->
+    <section>
+      <div class="tag">The honest part</div>
+      <h2 style="max-width:20em; margin-left:auto; margin-right:auto;">A cloud SDK is one of the most dynamic things you can throw at a static binary</h2>
+      <p class="sub" style="font-size:.95em;">Here is what broke, and how it got fixed. Four war stories.</p>
+    </section>
+
+    <!-- 11 · War story 1 -->
+    <section>
+      <div class="tag">War story 1 of 4</div>
+      <h2>Reflection and the SDK contract</h2>
+      <div class="point-list">
+        <div class="point"><span class="point-ic">🪞</span><div>Cloud SDKs marshal requests and responses through large generated model classes, reflective JSON and XML serialization, and builders.</div></div>
+        <div class="point"><span class="point-ic">💥</span><div>Closed-world means every reflective hit must be reachable and registered, <b>or it fails at runtime, not build time.</b> Missing registration is the classic native-image bug.</div></div>
+        <div class="point"><span class="point-ic">🛠️</span><div>The fix: reachability metadata plus Quarkus extensions that register the right classes at build time.</div></div>
+      </div>
+      <p class="legend"><b>★ Safety net</b> 1,969 compatibility tests catch exactly this, before users do.</p>
+    </section>
+
+    <!-- 12 · War story 2 -->
+    <section>
+      <div class="tag">War story 2 of 4</div>
+      <h2>Build-time vs run-time initialization</h2>
+      <div class="point-list">
+        <div class="point"><span class="point-ic">🏗️</span><div>Quarkus aggressively initializes at build time. <b>That is where most of the 24 ms comes from.</b></div></div>
+        <div class="point"><span class="point-ic">🔌</span><div>But some things must stay at runtime: anything that reads the environment, opens a socket, or seeds crypto.</div></div>
+        <div class="point"><span class="point-ic">⚠️</span><div>Initialize those at build time by accident and you bake a value into the binary that should have been read on the user's machine. Concretely: the container's actual port and hostname, at start, not at build.</div></div>
+      </div>
+    </section>
+
+    <!-- 13 · War story 3 -->
+    <section>
+      <div class="tag">War story 3 of 4</div>
+      <h2>Dynamic clients inside a static binary</h2>
+      <div class="point-list">
+        <div class="point"><span class="point-ic">🐳</span><div><b>Real Docker over mocks.</b> Floci opens a client to the Docker socket to launch Lambda, RDS, Kafka via Redpanda, EKS via k3s. A socket client in a native binary is a runtime-init case with its own reachability needs.</div></div>
+        <div class="point"><span class="point-ic">🌐</span><div><b>Embedded DNS via Vert.x.</b> Floci answers DNS so virtual-hosted S3 at <code class="inline">localhost.floci.io</code> resolves. DNS in a native image is a known sharp edge.</div></div>
+        <div class="point"><span class="point-ic">🔐</span><div><b>TLS at startup.</b> floci-az generates a self-signed cert on boot and caches it. Crypto and cert generation are exactly the runtime-init, reachability-sensitive paths native image cares about.</div></div>
+      </div>
+    </section>
+
+    <!-- 14 · War story 4 -->
+    <section>
+      <div class="tag">War story 4 of 4</div>
+      <h2>Resources and the long tail</h2>
+      <div class="point-list">
+        <div class="point"><span class="point-ic">📦</span><div>Bundled resources, service loaders, dynamic proxies. The unglamorous 20 percent.</div></div>
+        <div class="point"><span class="point-ic">🧰</span><div>The honest message: <b>Quarkus absorbs most of this</b> through its extension model. You only drop down to hand-written native-image config in the corners.</div></div>
+        <div class="point"><span class="point-ic">✅</span><div>That is the real reason a project this dynamic is even feasible as a native binary.</div></div>
+      </div>
+    </section>
+
+    <!-- 15 · Cost side -->
+    <section>
+      <div class="tag">Said out loud</div>
+      <h2>The cost side</h2>
+      <div class="point-list">
+        <div class="point"><span class="point-ic">🐌</span><div>Native compilation is slow and memory hungry. The dev loop is: <b>develop and test on the JVM, ship native.</b></div></div>
+        <div class="point"><span class="point-ic">🏷️</span><div>That split stays in development. The published image is native only. <code class="inline">floci/floci:latest</code> ships as a native binary.</div></div>
+        <div class="point"><span class="point-ic">⚙️</span><div>You pay the native build <b>once in CI</b>, so every consumer pays nothing at startup. That is the whole bet, restated.</div></div>
+      </div>
+    </section>
+
+    <!-- 16 · Fits this shape -->
+    <section>
+      <div class="tag">The general lesson</div>
+      <h2>Native image fits processes shaped like this</h2>
+      <div class="svcs" style="margin-bottom:1em;">
+        <span class="svc">short-lived</span><span class="svc">frequently started</span><span class="svc">dependency-shaped</span><span class="svc">scale-to-zero</span>
+      </div>
+      <p class="sub" style="font-size:.9em; max-width:32em;">CLIs, serverless functions, test infrastructure, sidecars. A local cloud is <b class="brand">all four at once</b>, which is why it is almost the ideal native-image workload.</p>
+    </section>
+
+    <!-- 17 · When not to bother -->
+    <section>
+      <div class="tag">Stay credible</div>
+      <h2>Match the runtime to the workload</h2>
+      <div class="fit-cols">
+        <div class="fit good"><h4>Native image wins</h4><ul><li>Short-lived, frequently started</li><li>Test infrastructure and sidecars</li><li>CLIs and serverless functions</li><li>Startup cost dominates the bill</li></ul></div>
+        <div class="fit bad"><h4>Do not bother</h4><ul><li>Long-running services</li><li>Heavy, unpredictable dynamic behavior</li><li>JIT peak throughput matters</li><li>One-time startup amortizes to nothing</li></ul></div>
+      </div>
+      <p class="sub" style="font-size:.6em;">Saying the right-hand column out loud is what earns you the rest of the talk.</p>
+      <aside class="notes">The room has at least one person who has been burned by native image. You want them nodding, not arguing.</aside>
+    </section>
+
+    <!-- 18 · Tests payoff -->
+    <section>
+      <div class="tag">The payoff for the room</div>
+      <h2>Where 24 ms changes your day: tests</h2>
+      <p class="sub" style="font-size:.95em; max-width:32em;">An emulator you start <b>per test class</b> is only pleasant if it starts instantly. This is the moment the native-image work pays the audience back, not just the maintainer.</p>
+    </section>
+
+    <!-- 19 · Testcontainers code -->
+    <section>
+      <div class="tag">Testcontainers</div>
+      <h2>A real cloud, scoped to one test</h2>
+      <pre><code class="language-java" data-trim data-line-numbers>
+@Testcontainers
+class S3IntegrationTest {
+
+    @Container
+    static FlociContainer floci = new FlociContainer();
+
+    @Test
+    void createsBucket() {
+        S3Client s3 = S3Client.builder()
+                .endpointOverride(URI.create(floci.getEndpoint()))
+                .region(Region.of(floci.getRegion()))
+                .forcePathStyle(true)
+                .build();
+
+        s3.createBucket(b -> b.bucket("my-bucket"));   // just works
+    }
+}
+      </code></pre>
+      <p class="sub" style="font-size:.55em;">Dependency: <code class="inline">io.floci:testcontainers-floci</code></p>
+    </section>
+
+    <!-- 20 · Fraud demo -->
+    <section>
+      <div class="tag">Demo · a real app, not a toy</div>
+      <h2>Bank transactions → fraud detection</h2>
+      <div class="arch">
+        <div class="box app"><div class="ic">🏦</div><div class="nm">Quarkus app</div><div class="dt">on ECS</div></div>
+        <div class="arr"><span class="lbl">enqueue</span><span class="ln">→</span></div>
+        <div class="box sqs"><div class="ic">📨</div><div class="nm">SQS</div><div class="dt">transactions</div></div>
+        <div class="arr"><span class="lbl">triggers</span><span class="ln">→</span></div>
+        <div class="box lam"><div class="ic">λ</div><div class="nm">Lambda</div><div class="dt">FraudCheck · Python</div></div>
+        <div class="arr"><span class="lbl">scores</span><span class="ln">→</span></div>
+        <div class="box ddb"><div class="ic">🗄️</div><div class="nm">DynamoDB + S3</div><div class="dt">board · receipts</div></div>
+      </div>
+      <p class="sub" style="font-size:.62em;">SQS, Lambda, S3, DynamoDB, ECS and ECR, all on Floci, provisioned by Terraform.</p>
+      <div class="demo-cue"><span class="ping"></span> Demo B · run the app, watch the live fraud board</div>
+    </section>
+
+    <!-- 21 · Takeaways -->
+    <section>
+      <div class="tag">Close</div>
+      <h2>Three takeaways</h2>
+      <div class="takeaways">
+        <div class="takeaway"><span class="n">1</span><p>Native image turns an emulator from <b>a service you wait for</b> into a tool that is just there.</p></div>
+        <div class="takeaway"><span class="n">2</span><p>The cost is real, and it is mostly about <b>declaring dynamic behavior</b>. Quarkus carries most of that weight.</p></div>
+        <div class="takeaway"><span class="n">3</span><p>Match the runtime to the workload. <b>Short-lived and frequently started</b> is where native image wins outright.</p></div>
+      </div>
+    </section>
+
+    <!-- 22 · Try it tonight -->
+    <section>
+      <div class="tag">Try it tonight</div>
+      <h2>Up and running in minutes</h2>
+      <div class="term">
+        <div class="head"><i style="background:#ff5f56"></i><i style="background:#ffbd2e"></i><i style="background:#27c93f"></i><span class="t">bash</span></div>
+        <div class="body"><div class="cmd">floci start</div><div class="cmd">aws --endpoint-url=http://localhost:4566 s3 ls</div></div>
+      </div>
+      <p class="sub" style="font-size:.78em; max-width:32em;">Point your SDK at <code class="inline">http://localhost:4566</code> and run your tests. Free, MIT, no account, no token. <a href="https://github.com/floci-io/floci">github.com/floci-io/floci</a> and the Slack community.</p>
+    </section>
+
+    <!-- 23 · Obrigado / contact -->
+    <section>
+      <div class="tag">Obrigado 🎤</div>
+      <h2>Perguntas? Vamos conversar.</h2>
+      <div class="contact">
+        <div class="left">
+          <div class="id">
+            <img src="assets/hector_perfil.png" alt="Hector Ventura" />
+            <div><div class="nm">Hector Ventura</div><div class="role">Creator of Floci · early Quarkus committer</div></div>
+          </div>
+          <ul>
+            <li><span class="ci">@</span><a href="mailto:hectorvent@gmail.com">hectorvent@gmail.com</a></li>
+            <li><span class="ci">in</span><a href="https://www.linkedin.com/in/hectorvent">linkedin.com/in/hectorvent</a></li>
+            <li><span class="ci">🐙</span><a href="https://github.com/floci-io/floci">github.com/floci-io/floci</a></li>
+            <li><span class="ci">🌐</span><a href="https://hectorvent.dev">hectorvent.dev</a></li>
+          </ul>
+          <p class="note">"É leve, fofo e sempre gratuito. Contribuições são bem-vindas."</p>
+        </div>
+        <div class="qr">
+          <img src="assets/linkedin-qr.svg" alt="LinkedIn QR" />
+          <div class="cap">Scan to connect on LinkedIn</div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5/dist/reveal.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5/plugin/highlight/highlight.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5/plugin/notes/notes.js"></script>
+<script>
+  Reveal.initialize({
+    width: 1280,
+    height: 720,
+    margin: 0.045,
+    hash: true,
+    slideNumber: 'c/t',
+    transition: 'slide',
+    backgroundTransition: 'fade',
+    controls: true,
+    progress: true,
+    center: true,
+    plugins: [RevealHighlight, RevealNotes],
+  });
+</script>
+</body>
+</html>

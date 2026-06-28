@@ -1,0 +1,14 @@
+# Floci runtime state (mounted into the container, ships clean)
+data/
+
+# Terraform providers and state
+terraform/.terraform/
+*.tfstate
+*.tfstate.backup
+
+# Build output
+app/target/
+build/
+
+# IDE
+.idea/

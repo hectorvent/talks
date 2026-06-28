@@ -1,0 +1,37 @@
+quarkus:
+  # ── HTTP ────────────────────────────────────────────────────────────────────
+  http:
+    port: 8080
+    host: 0.0.0.0
+    # Allow the board UI to be hit through a tunnel hostname without CORS friction
+    cors:
+      ~: true
+      origins: "*"
+    # HTTP access log — prove requests are arriving. We skip the 2s board poll and
+    # the health probe so the log stays readable and focused on real actions.
+    access-log:
+      enabled: true
+      pattern: '%h "%r" -> %s (%b bytes, %Dms)'
+      exclude-pattern: /(q/health|api/board|api/cities)
+  # Quieter banner for the demo
+  banner:
+    enabled: false
+  log:
+    level: INFO
+    category:
+      "io.floci":
+        level: INFO
+
+# ── AWS / Floci wiring ──────────────────────────────────────────────────────
+app:
+  aws:
+    # Endpoint duality: inside the ECS container we reach Floci on the host.
+    # Overridable via env AWS_ENDPOINT_URL (set by the ECS task definition).
+    endpoint: ${AWS_ENDPOINT_URL:http://host.docker.internal:4566}
+    region: ${AWS_REGION:us-east-1}
+    access-key: ${AWS_ACCESS_KEY_ID:test}
+    secret-key: ${AWS_SECRET_ACCESS_KEY:test}
+  # Resource names (injected as env by the ECS task definition / Terraform)
+  queue-name: ${TX_QUEUE:transactions}
+  table: ${TX_TABLE:transactions}
+  bucket: ${RECEIPTS_BUCKET:fraud-receipts}

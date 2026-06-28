@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Floci Bank · Fraud Detection Demo</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo-dot"></span>
+      <span>Floci<strong>Bank</strong></span>
+    </div>
+    <nav class="tabs">
+      <button class="tab active" data-view="pay">Make a payment</button>
+      <button class="tab" data-view="board">Live board</button>
+    </nav>
+    <div class="session" id="session"></div>
+  </header>
+
+  <!-- ── Payment view ─────────────────────────────────────────────────────── -->
+  <main id="view-pay" class="view active">
+    <section class="card">
+      <h1>Send a transaction</h1>
+      <p class="muted">Spin up a throwaway account, then push transactions through. A
+        fraud-detection Lambda scores each one — watch them land on the live board.</p>
+
+      <div id="no-session">
+        <button class="btn primary" id="createUser">Create my account</button>
+      </div>
+
+      <form id="txForm" class="hidden">
+        <label>Amount (USD)
+          <input type="number" id="amount" min="1" step="1" value="50" required />
+        </label>
+        <label>Location
+          <select id="city" required></select>
+        </label>
+        <button class="btn primary" type="submit">Send payment</button>
+      </form>
+
+      <div class="hints">
+        <strong>Try to trigger fraud:</strong>
+        <ul>
+          <li><b>High amount</b> — send more than $5,000</li>
+          <li><b>Impossible travel</b> — send from New York, then immediately from Tokyo</li>
+          <li><b>Velocity</b> — fire off 6+ payments in under a minute</li>
+          <li><b>Blocklisted location</b> — pick Pyongyang or Tehran</li>
+        </ul>
+      </div>
+      <div id="toast" class="toast"></div>
+    </section>
+  </main>
+
+  <!-- ── Board view ───────────────────────────────────────────────────────── -->
+  <main id="view-board" class="view">
+    <section class="board-head">
+      <div class="stat"><span id="stat-total">0</span><label>Transactions</label></div>
+      <div class="stat fraud"><span id="stat-fraud">0</span><label>Flagged fraud</label></div>
+      <div class="stat ok"><span id="stat-ok">0</span><label>Clean</label></div>
+      <div class="live"><span class="pulse"></span> live · updates every 2s</div>
+    </section>
+
+    <section class="grid">
+      <div class="card">
+        <h2>All transactions</h2>
+        <div class="table-wrap">
+          <table id="txTable">
+            <thead><tr>
+              <th>Time</th><th>User</th><th>Amount</th><th>Location</th><th>Verdict</th><th>Why</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card fraud-feed">
+        <h2>Fraud feed</h2>
+        <ul id="fraudList"></ul>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
